@@ -65,11 +65,12 @@ footer { border-top: 1px solid var(--line); color: var(--soft); font-size: 13px;
 <header><div class="wrap">
 <p class="kicker"><a href="index.html" style="color:#CBD5E1;text-decoration:none">← 教材一覧</a>　｜　AI実践 (1)</p>
 <h1>🤖 さくらのAI Engine をコマンドで動かす</h1>
-<p>授業で使うコマンドを、コピー＆ペーストで試せる手順書です。上から順に、ターミナルに貼り付けて実行してください。</p>
+<p>授業で使うコマンドを、コピー＆ペーストで試せる手順書です。ハンズオンは、自分のプロジェクトに用意されたLinuxサーバーにSSHで入って行います。上から順に、ターミナルに貼り付けて実行してください。</p>
 </div></header>
-<nav><div class="wrap"><a href="#prep">0 準備</a><a href="#token">1 トークンを環境変数に入れる</a><a href="#chat">2 ハンズオン①</a><a href="#rag">3 ハンズオン②</a><a href="#ex">EX. 発展</a><a href="#trouble">？ うまくいかないとき</a></div></nav>
-<main><div class="wrap"><section class="sec" id="prep"><h2><span class="sh">0</span>準備：ターミナルと道具を確認する</h2><section class="step"><h3><span class="sn">0.1</span>jq と curl が使えるか確認</h3><p>ターミナルを開いて、次のコマンドを実行します。どちらもバージョンが表示されればOKです。</p><div class="cmd"><pre data-tpl="jq --version
-curl --version | head -n 1"></pre><button class="cp" type="button">📋 コピー</button></div><p class="tip">💡 <code>command not found</code> と出たら、講師に声をかけてください。</p></section><section class="step"><h3><span class="sn">0.2</span>アカウントトークンを入力（このページだけで使います）</h3><p>配られたアカウントトークン（<code>UUID:シークレット</code> の形）を入力すると、下のコマンドに自動で入ります。</p><label class="fld"><span>アカウントトークン</span><input data-key="TOKEN" type="password" value="" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx:xxxxxxxx" autocomplete="off" spellcheck="false"></label><label class="show"><input type="checkbox" id="showtok"> 入力したトークンを表示する</label><p class="tip">💡 入力したトークンはこのページの中だけで使われ、保存も送信もされません。画面に表示されるコマンドでは一部を「•」で隠しています（コピーすると本物が入ります）。人に見せたり、SNSに貼ったりしないでください。</p></section></section><section class="sec" id="token"><h2><span class="sh">1</span>トークンを環境変数に入れる</h2><section class="step"><h3><span class="sn">1.1</span>環境変数 AI_ENGINE_TOKEN をつくる</h3><p>トークンを環境変数に入れます。以降のコマンドは、この変数を使います。</p><div class="cmd"><pre data-tpl="export AI_ENGINE_TOKEN=&quot;{{TOKEN}}&quot;"></pre><button class="cp" type="button">📋 コピー</button></div><p class="tip">💡 環境変数はターミナルごとに別です。新しいターミナルを開いたら、もう一度実行してください。</p></section><section class="step"><h3><span class="sn">1.2</span>入ったか確認する</h3><div class="cmd"><pre data-tpl="echo $AI_ENGINE_TOKEN"></pre><button class="cp" type="button">📋 コピー</button></div><p>トークンが表示されればOKです。何も表示されなければ、1.1 をやり直します。</p></section></section><section class="sec" id="chat"><h2><span class="sh">2</span>ハンズオン①：curl でAIに質問する</h2><section class="step"><h3><span class="sn">2.1</span>AIに質問して、返ってきたJSONを見る</h3><p><code>chat/completions</code> にJSONを送ります。最後の <code>| jq .</code> で、1行で返ってくるJSONを見やすく整形します。</p><label class="fld"><span>質問</span><input data-key="Q1" type="text" value="こんにちは！" placeholder="" autocomplete="off" spellcheck="false"></label><div class="cmd"><pre data-tpl="curl -s https://api.ai.sakura.ad.jp/v1/chat/completions \
+<nav><div class="wrap"><a href="#prep">0 サーバーに入る</a><a href="#token">1 トークンを環境変数に入れる</a><a href="#chat">2 ハンズオン①</a><a href="#rag">3 ハンズオン②</a><a href="#end">4 授業の終わりに</a><a href="#ex">EX. 発展</a><a href="#trouble">？ うまくいかないとき</a></div></nav>
+<main><div class="wrap"><section class="sec" id="prep"><h2><span class="sh">0</span>準備：Linuxサーバーに入る</h2><section class="step"><h3><span class="sn">0.1</span>サーバーのIPアドレスを確認する</h3><p>コントロールパネルで自分のプロジェクトを選び、左メニューの「サーバ」を開きます。授業用のサーバーの <b>IPアドレス</b> を確認して、下に入力してください。</p><label class="fld"><span>IPアドレス</span><input data-key="SRVIP" data-ph="&lt;IPアドレス&gt;" type="text" value="" placeholder="例：192.0.2.10" autocomplete="off" spellcheck="false"></label><label class="fld"><span>ユーザー名</span><input data-key="SRVUSER" type="text" value="ubuntu" placeholder="" autocomplete="off" spellcheck="false"></label><p class="tip">💡 ハンズオンを自分のPCではなくサーバーで行うのは、アカウントトークンを自分のPCに残さないためと、全員が同じ環境（Ubuntu・curl・jq・python3 入り）で進めるためです。</p></section><section class="step"><h3><span class="sn">0.2</span>SSH でサーバーに入る</h3><p>自分のPCでターミナル（Windows は PowerShell かターミナル、Mac はターミナル）を開いて、次のコマンドを実行します。</p><div class="cmd"><pre data-tpl="ssh {{SRVUSER}}@{{SRVIP}}"></pre><button class="cp" type="button">📋 コピー</button></div><p class="tip">💡 初めてつなぐと <code>Are you sure you want to continue connecting</code> と聞かれるので <code>yes</code> と入力します。パスワードは入力しても画面に表示されません。行の頭が <code>ubuntu@…:~$</code> に変われば、サーバーの中に入れています。</p><p class="tip">💡 SSH でつながらないときは、コントロールパネルのサーバーの詳細画面にある「コンソール」からも入れます。ただし、コンソールでは貼り付けがうまくいかないことがあります。</p></section><section class="step"><h3><span class="sn">0.3</span>curl・jq・python3 が使えるか確認</h3><p>ここから先のコマンドは、すべて<b>サーバーの中</b>で実行します。3つともバージョンが表示されればOKです。</p><div class="cmd"><pre data-tpl="curl --version | head -n 1
+jq --version
+python3 --version"></pre><button class="cp" type="button">📋 コピー</button></div><p class="tip">💡 <code>command not found</code> と出たら、サーバーに入れているか（行の頭が <code>ubuntu@…</code> か）を確かめて、講師に声をかけてください。</p></section><section class="step"><h3><span class="sn">0.4</span>アカウントトークンを入力（このページだけで使います）</h3><p>コントロールパネルの「さくらのAI Engine」→「アカウントトークン」で発行したトークン（<code>UUID:シークレット</code> の形）を入力すると、下のコマンドに自動で入ります。</p><label class="fld"><span>アカウントトークン</span><input data-key="TOKEN" type="password" value="" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx:xxxxxxxx" autocomplete="off" spellcheck="false"></label><label class="show"><input type="checkbox" id="showtok"> 入力したトークンを表示する</label><p class="tip">💡 入力したトークンはこのページの中だけで使われ、保存も送信もされません。画面に表示されるコマンドでは一部を「•」で隠しています（コピーすると本物が入ります）。人に見せたり、SNSに貼ったりしないでください。自分のPCのメモやファイルにも保存しません。</p></section></section><section class="sec" id="token"><h2><span class="sh">1</span>トークンを環境変数に入れる</h2><section class="step"><h3><span class="sn">1.1</span>環境変数 AI_ENGINE_TOKEN をつくる</h3><p>トークンを環境変数に入れます。以降のコマンドは、この変数を使います。</p><div class="cmd"><pre data-tpl="export AI_ENGINE_TOKEN=&quot;{{TOKEN}}&quot;"></pre><button class="cp" type="button">📋 コピー</button></div><p class="tip">💡 トークンはサーバーの中の環境変数にだけ入れます。<code>~/.bashrc</code> やファイルには書きません。SSH を切ると消えるので、入り直したら、もう一度実行してください。</p></section><section class="step"><h3><span class="sn">1.2</span>入ったか確認する</h3><div class="cmd"><pre data-tpl="echo $AI_ENGINE_TOKEN"></pre><button class="cp" type="button">📋 コピー</button></div><p>トークンが表示されればOKです。何も表示されなければ、1.1 をやり直します。</p></section></section><section class="sec" id="chat"><h2><span class="sh">2</span>ハンズオン①：curl でAIに質問する</h2><section class="step"><h3><span class="sn">2.1</span>AIに質問して、返ってきたJSONを見る</h3><p><code>chat/completions</code> にJSONを送ります。最後の <code>| jq .</code> で、1行で返ってくるJSONを見やすく整形します。</p><label class="fld"><span>質問</span><input data-key="Q1" type="text" value="こんにちは！" placeholder="" autocomplete="off" spellcheck="false"></label><div class="cmd"><pre data-tpl="curl -s https://api.ai.sakura.ad.jp/v1/chat/completions \
   --header &#x27;Accept: application/json&#x27; \
   --header &quot;Authorization: Bearer ${AI_ENGINE_TOKEN}&quot; \
   --header &#x27;Content-Type: application/json&#x27; \
@@ -101,7 +102,7 @@ curl --version | head -n 1"></pre><button class="cp" type="button">📋 コピ�
             &quot;messages&quot;: [{ &quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;{{Q1}}&quot; }] }&#x27; \
   &gt; answer.json"></pre><button class="cp" type="button">📋 コマンドをコピー</button></div><div class="cmd"><pre data-tpl="jq &#x27;.usage&#x27; answer.json
 jq -r &#x27;.choices[0].finish_reason&#x27; answer.json"></pre><button class="cp" type="button">📋 コピー</button></div><p class="tip">💡 <code>max_tokens</code> を小さくすると、<code>finish_reason</code> が <code>length</code>（途中で切れた）になります。</p></section><section class="step"><h3><span class="sn">2.5</span>（発展）Python から呼び出す</h3><p>次のコマンドで <code>chat.py</code> を作って実行します。URL・ヘッダ・データを渡すのは curl と同じです。</p><div class="cmd"><pre data-tpl="cat &gt; chat.py &lt;&lt;&#x27;EOF&#x27;
-import os, requests
+import json, os, urllib.request
 
 url = &quot;https://api.ai.sakura.ad.jp/v1/chat/completions&quot;
 headers = {
@@ -112,10 +113,12 @@ payload = {
     &quot;model&quot;: &quot;gpt-oss-120b&quot;,
     &quot;messages&quot;: [{&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;こんにちは！&quot;}],
 }
-res = requests.post(url, headers=headers, json=payload)
-print(res.json()[&quot;choices&quot;][0][&quot;message&quot;][&quot;content&quot;])
+req = urllib.request.Request(url, data=json.dumps(payload).encode(), headers=headers)
+with urllib.request.urlopen(req) as res:
+    data = json.load(res)
+print(data[&quot;choices&quot;][0][&quot;message&quot;][&quot;content&quot;])
 EOF
-python3 chat.py"></pre><button class="cp" type="button">📋 コマンドをコピー</button></div><p class="tip">💡 <code>ModuleNotFoundError: requests</code> と出たら <code>pip install requests</code> を実行してから、もう一度 <code>python3 chat.py</code>。</p></section></section><section class="sec" id="rag"><h2><span class="sh">3</span>ハンズオン②：RAG を動かす</h2><section class="step"><h3><span class="sn">3.0</span>使う資料「さくら高専 学生寮のしおり」</h3><p>ハンズオン②では、この資料をRAGに登録して使います（授業では講師が登録済みです）。どんなことが書いてあるか、先に見ておくと比べやすくなります。</p><a class="dl" href="dorm_shiori.pdf" download="さくら高専_学生寮のしおり.pdf">📄 学生寮のしおり（PDF・8ページ）をダウンロード</a><p class="tip">💡 授業用に作った架空の資料で、実在の学校・寮とは関係ありません。門限・点呼・13番の洗濯機など、AIが知りようのない「この寮だけのきまり」が書いてあります。</p></section><section class="step"><h3><span class="sn">3.1</span>RAGなしで質問する</h3><p>まずはハンズオン①と同じAPIで、資料の内容について聞きます。答えをメモしておきます。</p><label class="fld"><span>質問</span><input data-key="RQ" type="text" value="さくら高専の学生寮の門限は何時ですか？" placeholder="" autocomplete="off" spellcheck="false"></label><div class="cmd"><pre data-tpl="curl -s https://api.ai.sakura.ad.jp/v1/chat/completions \
+python3 chat.py"></pre><button class="cp" type="button">📋 コマンドをコピー</button></div><p class="tip">💡 Python の標準機能（urllib）だけで動くので、インストールは不要です。トークンはコードに書かず、環境変数から読みます。</p></section></section><section class="sec" id="rag"><h2><span class="sh">3</span>ハンズオン②：RAG を動かす</h2><section class="step"><h3><span class="sn">3.0</span>使う資料「さくら高専 学生寮のしおり」</h3><p>ハンズオン②では、この資料をRAGに登録して使います（授業では講師が登録済みです）。どんなことが書いてあるか、先に見ておくと比べやすくなります。</p><a class="dl" href="dorm_shiori.pdf" download="さくら高専_学生寮のしおり.pdf">📄 学生寮のしおり（PDF・8ページ）をダウンロード</a><p class="tip">💡 授業用に作った架空の資料で、実在の学校・寮とは関係ありません。門限・点呼・13番の洗濯機など、AIが知りようのない「この寮だけのきまり」が書いてあります。</p></section><section class="step"><h3><span class="sn">3.1</span>RAGなしで質問する</h3><p>まずはハンズオン①と同じAPIで、資料の内容について聞きます。答えをメモしておきます。</p><label class="fld"><span>質問</span><input data-key="RQ" type="text" value="さくら高専の学生寮の門限は何時ですか？" placeholder="" autocomplete="off" spellcheck="false"></label><div class="cmd"><pre data-tpl="curl -s https://api.ai.sakura.ad.jp/v1/chat/completions \
   --header &quot;Authorization: Bearer ${AI_ENGINE_TOKEN}&quot; \
   --header &#x27;Content-Type: application/json&#x27; \
   --data &#x27;{ &quot;model&quot;: &quot;gpt-oss-120b&quot;,
@@ -140,11 +143,12 @@ python3 chat.py"></pre><button class="cp" type="button">📋 コマンドをコ�
   --header &#x27;Content-Type: application/json&#x27; \
   --data &#x27;{ &quot;model&quot;: &quot;multilingual-e5-large&quot;, &quot;chat_model&quot;: &quot;gpt-oss-120b&quot;,
             &quot;query&quot;: &quot;{{OQ}}&quot;, &quot;top_k&quot;: {{TOPK}}, &quot;threshold&quot;: {{TH}} }&#x27; \
-  | jq -r &#x27;.answer&#x27;"></pre><button class="cp" type="button">📋 コマンドをコピー</button></div><p class="tip">💡 RAGは「登録した資料の範囲でしか根拠を持てない」ことを確かめます。3つの答え（RAGなし・RAGあり・資料にない質問）の違いを1文で書いてみましょう。</p></section></section><section class="sec" id="trouble"><h2><span class="sh">？</span>うまくいかないとき</h2><div class="trbl">
-<div><h4>401 Unauthorized ／ Invalid token</h4><ul><li><code>echo $AI_ENGINE_TOKEN</code> で中身を確認</li><li>そのターミナルで 1.1 を実行したか</li><li>前後によけいな空白がないか</li></ul></div>
+  | jq -r &#x27;.answer&#x27;"></pre><button class="cp" type="button">📋 コマンドをコピー</button></div><p class="tip">💡 RAGは「登録した資料の範囲でしか根拠を持てない」ことを確かめます。3つの答え（RAGなし・RAGあり・資料にない質問）の違いを1文で書いてみましょう。</p></section></section><section class="sec" id="end"><h2><span class="sh">4</span>授業の終わりに</h2><section class="step"><h3><span class="sn">4.1</span>サーバーから抜ける</h3><div class="cmd"><pre data-tpl="exit"></pre><button class="cp" type="button">📋 コピー</button></div><p class="tip">💡 行の頭が自分のPCの表示に戻ればOKです。サーバーの環境変数に入れたトークンも、ここで消えます。</p></section><section class="step"><h3><span class="sn">4.2</span>アカウントトークンを削除する</h3><p>コントロールパネルの「さくらのAI Engine」→「アカウントトークン」を開き、今日発行したトークンを削除します。トークンは、使った分だけプロジェクトに利用料がかかる合い言葉です。使い終わったら消しましょう。</p></section></section><section class="sec" id="trouble"><h2><span class="sh">？</span>うまくいかないとき</h2><div class="trbl">
+<div><h4>SSH で入れない</h4><ul><li><code>Connection timed out</code> → IPアドレスが正しいか、学内ネットワークの制限がないか</li><li><code>Permission denied</code> → ユーザー名とパスワードが正しいか</li><li>どうしても入れないときは、コントロールパネルの「コンソール」から</li></ul></div>
+<div><h4>401 Unauthorized ／ Invalid token</h4><ul><li><code>echo $AI_ENGINE_TOKEN</code> で中身を確認</li><li>いまの SSH 接続で 1.1 を実行したか（入り直したら消えます）</li><li>前後によけいな空白がないか</li></ul></div>
 <div><h4>コマンドが終わらない（&gt; が出る）</h4><ul><li><kbd>Ctrl</kbd>+<kbd>C</kbd> で中断</li><li>引用符が全角（” ’）になっていないか</li><li>行末の <code>\</code> のうしろに空白がないか</li></ul></div>
 <div><h4>つながらない ／ 応答がない</h4><ul><li>ネットワークにつながっているか</li><li>学内ネットワークの制限がないか</li></ul></div>
-</div></section><section class="sec" id="ex"><h2><span class="sh">EX.</span>発展：MCP・A2A・Skills を自分のPCで動かす</h2><section class="step"><h3><span class="sn">EX.1</span>配布ファイルを作る（ターミナル②）</h3><p>作業用のフォルダを作り、3つのコマンドで配布ファイルを作ります。どれも Python 3 の標準機能だけで動きます（インストール不要）。</p><div class="cmd"><pre data-tpl="mkdir -p ~/ai-practice &amp;&amp; cd ~/ai-practice"></pre><button class="cp" type="button">📋 コピー</button></div><details><summary>mcp_dorm.py（ミニMCPサーバー）を作るコマンド</summary><div class="cmd"><pre data-tpl="cat &gt; mcp_dorm.py &lt;&lt;&#x27;EOF&#x27;
+</div></section><section class="sec" id="ex"><h2><span class="sh">EX.</span>発展：MCP・A2A・Skills を動かす</h2><section class="step"><h3><span class="sn">EX.1</span>配布ファイルを作る（ターミナル②）</h3><p>作業用のフォルダを作り、3つのコマンドで配布ファイルを作ります。どれも Python 3 の標準機能だけで動きます（インストール不要）。授業のサーバーで試すときは、ターミナル①〜③のどれも、開くたびに 0.2 の <code>ssh</code> でサーバーに入ってから実行します。</p><div class="cmd"><pre data-tpl="mkdir -p ~/ai-practice &amp;&amp; cd ~/ai-practice"></pre><button class="cp" type="button">📋 コピー</button></div><details><summary>mcp_dorm.py（ミニMCPサーバー）を作るコマンド</summary><div class="cmd"><pre data-tpl="cat &gt; mcp_dorm.py &lt;&lt;&#x27;EOF&#x27;
 #!/usr/bin/env python3
 &quot;&quot;&quot;桜花寮のミニMCPサーバー（授業「AI実践 (1)」付録②用）
 
@@ -673,16 +677,17 @@ curl -s &quot;$A2A_URL&quot; \
   var showTok = document.getElementById('showtok');
   // JSON の文字列として正しく、さらにシェルの '…' の中でも壊れないようにする
   function esc(s) { return JSON.stringify(s).slice(1, -1).replace(/'/g, "'\\''"); }
-  function tokenCopy() { return vals.TOKEN || '<配られたアカウントトークン>'; }
+  function tokenCopy() { return vals.TOKEN || '<発行したアカウントトークン>'; }
   function tokenShow() {
     var t = vals.TOKEN || '';
-    if (!t) return '<配られたアカウントトークン>';
+    if (!t) return '<発行したアカウントトークン>';
     if (showTok && showTok.checked) return t;
     return t.slice(0, 4) + '••••••••' + (t.length > 12 ? t.slice(-2) : '');
   }
   function value(key) {
     var v = (vals[key] !== undefined && vals[key] !== '') ? vals[key] : defaults[key];
     var el = document.querySelector('input[data-key="' + key + '"]');
+    if ((v === undefined || v === '') && el && el.getAttribute('data-ph')) return el.getAttribute('data-ph');
     if (el && el.type === 'number') { return (v !== '' && isFinite(Number(v))) ? String(Number(v)) : defaults[key]; }
     return esc(v);
   }
