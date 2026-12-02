@@ -77,7 +77,7 @@ python3 --version"></pre><button class="cp" type="button">📋 コピー</button
   --data &#x27;{
       &quot;model&quot;: &quot;gpt-oss-120b&quot;,
       &quot;messages&quot;: [{ &quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;{{Q1}}&quot; }],
-      &quot;temperature&quot;: 0.7, &quot;max_tokens&quot;: 200
+      &quot;temperature&quot;: 0.7, &quot;max_tokens&quot;: 1000
     }&#x27; \
   | jq ."></pre><button class="cp" type="button">📋 コマンドをコピー</button></div><p class="tip">💡 <code>choices[0].message.content</code> に答えが、<code>usage</code> に使ったトークン数が入っています。</p></section><section class="step"><h3><span class="sn">2.2</span>答えの文だけを取り出す</h3><p>最後の jq を <code>-r '.choices[0].message.content'</code> にすると、答えの文だけが表示されます。</p><div class="cmd"><pre data-tpl="curl -s https://api.ai.sakura.ad.jp/v1/chat/completions \
   --header &quot;Authorization: Bearer ${AI_ENGINE_TOKEN}&quot; \
@@ -93,9 +93,9 @@ python3 --version"></pre><button class="cp" type="button">📋 コピー</button
         { &quot;role&quot;: &quot;system&quot;, &quot;content&quot;: &quot;{{SYS}}&quot; },
         { &quot;role&quot;: &quot;user&quot;,   &quot;content&quot;: &quot;{{USER}}&quot; }
       ],
-      &quot;max_tokens&quot;: 300
+      &quot;max_tokens&quot;: 1000
     }&#x27; \
-  | jq -r &#x27;.choices[0].message.content&#x27;"></pre><button class="cp" type="button">📋 コマンドをコピー</button></div><p class="tip">💡 質問のうしろに「箇条書きで」「100字以内で」「小学生にもわかるように」と書き足すと、答え方が変わります。</p></section><section class="step"><h3><span class="sn">2.4</span>（発展）結果をファイルに保存して jq で調べる</h3><p>リダイレクト（<code>&gt;</code>）で保存しておけば、jq で何度でも調べられます。</p><div class="cmd"><pre data-tpl="curl -s https://api.ai.sakura.ad.jp/v1/chat/completions \
+  | jq -r &#x27;.choices[0].message.content&#x27;"></pre><button class="cp" type="button">📋 コマンドをコピー</button></div><p class="tip">💡 質問のうしろに「箇条書きで」「100字以内で」「小学生にもわかるように」と書き足すと、答え方が変わります。</p><p class="tip">💡 <code>max_tokens</code> は、答えの長さの上限（トークン数）です。小さくすると答えが短く打ち切られます。gpt-oss-120b は答える前に考える分もトークンを使うので、小さすぎると答えが出る前に止まることがあります。途中で止まったら <code>max_tokens</code> を大きくしましょう。</p></section><section class="step"><h3><span class="sn">2.4</span>（発展）結果をファイルに保存して jq で調べる</h3><p>リダイレクト（<code>&gt;</code>）で保存しておけば、jq で何度でも調べられます。</p><div class="cmd"><pre data-tpl="curl -s https://api.ai.sakura.ad.jp/v1/chat/completions \
   --header &quot;Authorization: Bearer ${AI_ENGINE_TOKEN}&quot; \
   --header &#x27;Content-Type: application/json&#x27; \
   --data &#x27;{ &quot;model&quot;: &quot;gpt-oss-120b&quot;,
