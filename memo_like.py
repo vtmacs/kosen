@@ -22,9 +22,10 @@ import urllib.request
 
 API = os.environ.get("AI_ENGINE_URL", "https://api.ai.sakura.ad.jp/v1")
 TAG = os.environ.get("MEMO_TAG", "seiki")      # Memory 役に使う資料のタグ
+TOP_K = int(os.environ.get("MEMO_TOP_K", "1"))  # Memory が1回に見る資料のかけらの数（4.1 と同じ1）
 MAX_ASK = 4                                     # Memory に聞く回数の上限
 
-DEFAULT_QUESTION = "卒寮式で寮監長に質問できる「あの場所」について、寮生心得では何と決められていますか？"
+DEFAULT_QUESTION = "点呼に遅れた寮生が翌朝いっしょに散歩する相手は、何年に、何に選ばれましたか？"
 
 EXECUTIVE_RULES = """あなたは Executive です。質問に答えるために、Memory に小さな質問を1つずつ送ります。
 Memory は「さくら高専 学生寮のしおり」の内容だけを知っていて、1回に1つの事実しか答えられません。
@@ -35,7 +36,7 @@ Memory は「さくら高専 学生寮のしおり」の内容だけを知って
 
 きまり:
 - 1回に聞くのは1つの事実だけにする
-- 前の答えで分かったこと（場所の名前など）を、次の質問に入れる
+- 前の答えで分かったこと（名前など）を、次の質問に入れる
 - 同じ質問をくり返さない
 - 最終的な答えは、Memory から聞いたことだけを根拠にする"""
 
@@ -67,16 +68,23 @@ def executive(messages):
 
 
 def memory(question):
-    """Memory 役（RAG）に、小さな質問を1つ聞く"""
+    """Memory 役（RAG）に、小さな質問を1つ聞く。答えと、見た資料のかけらを返す"""
     res = post("/documents/chat/", {
         "model": "multilingual-e5-large",
         "chat_model": "gpt-oss-120b",
         "query": question,
         "tags": [TAG],
-        "top_k": 3,
+        "top_k": TOP_K,
         "threshold": 0.6,
     })
-    return res["answer"].strip()
+    seen = [s.get("content", "") for s in res.get("sources", [])]
+    return res["answer"].strip(), seen
+
+
+def short(text, n=40):
+    """見た資料のかけらを、1行の短い文にする"""
+    text = " ".join(text.split())
+    return text[:n] + ("…" if len(text) > n else "")
 
 
 def read_json(text):
@@ -97,25 +105,38 @@ def main():
         {"role": "system", "content": EXECUTIVE_RULES},
         {"role": "user", "content": f"質問：{question}"},
     ]
+    places = []                                   # Memory が見た資料のかけら
     for i in range(1, MAX_ASK + 1):
         reply = executive(messages)
         step = read_json(reply)
         if "final" in step:
             print(f"[Executive] まとめた答え:\n{step['final']}")
+            summary(i - 1, places)
             return
         ask = step.get("ask")
         if not ask:
             print(f"[Executive] 読めない返事でした: {reply[:200]}")
             break
         print(f"[Executive → Memory {i}回目] {ask}")
-        answer = memory(ask)
-        print(f"[Memory] {answer}\n")
+        answer, seen = memory(ask)
+        print(f"[Memory] {answer}")
+        for s in seen:
+            print(f"  （見た場所：{short(s)}）")
+            if s not in places:
+                places.append(s)
+        print()
         messages.append({"role": "assistant", "content": json.dumps({"ask": ask}, ensure_ascii=False)})
         messages.append({"role": "user", "content": f"Memory の答え：{answer}\n次はどうしますか？"})
     # 上限まで聞いたら、そこまでの答えでまとめてもらう
     messages.append({"role": "user", "content": "もう Memory には聞けません。ここまでの答えだけで、final を返してください。"})
     step = read_json(executive(messages))
     print(f"[Executive] まとめた答え:\n{step.get('final', '（まとめられませんでした）')}")
+    summary(MAX_ASK, places)
+
+
+def summary(asked, places):
+    """4.1（RAGに1回だけ聞いた）と比べるための、まとめの表示"""
+    print(f"\n[くらべる] Memory に聞いた回数：{asked}回 ／ 見た資料の場所：{len(places)}か所")
 
 
 if __name__ == "__main__":
