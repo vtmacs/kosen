@@ -22,7 +22,7 @@ import urllib.request
 
 API = os.environ.get("AI_ENGINE_URL", "https://api.ai.sakura.ad.jp/v1")
 TAG = os.environ.get("MEMO_TAG", "seiki")      # Memory 役に使う資料のタグ
-TOP_K = int(os.environ.get("MEMO_TOP_K", "1"))  # Memory が1回に見る資料のかけらの数（4.1 と同じ1）
+TOP_K = int(os.environ.get("MEMO_TOP_K", "3"))  # Memory が1回に見る資料のかけらの数（4.1 と同じ3）
 MAX_ASK = 4                                     # Memory に聞く回数の上限
 
 DEFAULT_QUESTION = "毎朝6時30分の起床放送で歌っている人の、名前（フルネーム）は何ですか？"
