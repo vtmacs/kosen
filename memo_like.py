@@ -25,7 +25,7 @@ TAG = os.environ.get("MEMO_TAG", "seiki")      # Memory 役に使う資料のタ
 TOP_K = int(os.environ.get("MEMO_TOP_K", "1"))  # Memory が1回に見る資料のかけらの数（4.1 と同じ1）
 MAX_ASK = 4                                     # Memory に聞く回数の上限
 
-DEFAULT_QUESTION = "点呼に遅れた寮生が翌朝いっしょに散歩する相手は、何年に、何に選ばれましたか？"
+DEFAULT_QUESTION = "毎朝6時30分の起床放送で歌っている人の、名前（フルネーム）は何ですか？"
 
 EXECUTIVE_RULES = """あなたは Executive です。質問に答えるために、Memory に小さな質問を1つずつ送ります。
 Memory は「さくら高専 学生寮のしおり」の内容だけを知っていて、1回に1つの事実しか答えられません。
