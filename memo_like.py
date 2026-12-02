@@ -23,7 +23,7 @@ import urllib.request
 API = os.environ.get("AI_ENGINE_URL", "https://api.ai.sakura.ad.jp/v1")
 TAG = os.environ.get("MEMO_TAG", "seiki")      # Memory 役に使う資料のタグ
 TOP_K = int(os.environ.get("MEMO_TOP_K", "3"))  # Memory が1回に見る資料のかけらの数（4.1 と同じ3）
-MAX_ASK = 4                                     # Memory に聞く回数の上限
+MAX_ASK = int(os.environ.get("MEMO_MAX_ASK", "8"))  # Memory に聞く回数の上限
 
 DEFAULT_QUESTION = "点呼に遅れた寮生が翌朝いっしょに散歩する相手は、何年に、何に選ばれましたか？"
 
@@ -39,6 +39,7 @@ Memory は「さくら高専 学生寮のしおり」の内容だけを知って
 - 1回に聞くのは1つの事実だけにする
 - 前の答えで分かったこと（名前など）を、次の質問に入れる
 - 同じ質問をくり返さない
+- Memory が「不明」と答えたら、あきらめずに言葉を変えて聞き直す。分かっている名前そのものについて広く聞く（例：「○○について教えてください」）のもよい
 - 最終的な答えは、Memory から聞いたことだけを根拠にする"""
 
 
