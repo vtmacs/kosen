@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+robot_state.json
+agent_log.json
+.env
+
+# state_store.py が使うロック用ファイルと、書き込み途中の一時ファイル
+robot_state.lock
+*.tmp
