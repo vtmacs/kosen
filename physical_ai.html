@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%231E293B'/><rect x='16' y='20' width='32' height='26' rx='6' fill='%23FB5177'/><circle cx='26' cy='32' r='4' fill='%23fff'/><circle cx='38' cy='32' r='4' fill='%23fff'/><path d='M32 20v-7' stroke='%23fff' stroke-width='3' stroke-linecap='round'/><circle cx='32' cy='11' r='3' fill='%23fff'/><path d='M22 46v6M42 46v6' stroke='%23fff' stroke-width='4' stroke-linecap='round'/></svg>">
+<title>AI実践 (2) フィジカルAI：AIが仮想ロボットを動かすしくみ | KOSEN</title>
+<meta name="description" content="さくらのAI Engine が MCP を通して5×5マスの仮想ロボットを動かすデモで、フィジカルAI・Tool Calling・エージェントループのしくみを学びます。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root { --navy:#1E293B; --pink:#D6335C; --pink2:#FB5177; --blue:#3A63B0; --gray:#F8FAFC; --line:#E2E8F0; --text:#334155; --soft:#64748B; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Noto Sans JP", system-ui, sans-serif; color: var(--text); background: #fff; line-height: 1.75; }
+header { background: var(--navy); color: #fff; padding: 40px 20px 32px; border-top: 6px solid var(--pink2); }
+.wrap { max-width: 920px; margin: 0 auto; padding: 0 20px; }
+header .wrap { padding: 0; }
+header .kicker { margin: 0 0 6px; font-size: 14px; letter-spacing: .08em; color: #FDA4B8; font-weight: 700; }
+header h1 { margin: 0 0 10px; font-size: 32px; line-height: 1.3; }
+header p { margin: 0; color: #CBD5E1; }
+nav { position: sticky; top: 0; z-index: 5; background: rgba(255,255,255,.96); border-bottom: 1px solid var(--line); backdrop-filter: blur(6px); }
+nav .wrap { display: flex; gap: 8px; overflow-x: auto; padding-top: 10px; padding-bottom: 10px; }
+nav a { flex: none; font-size: 14px; font-weight: 700; color: var(--navy); text-decoration: none; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--gray); }
+nav a:hover, nav a:focus-visible { border-color: var(--pink); color: var(--pink); }
+main { padding: 8px 0 60px; }
+.sec { padding-top: 32px; scroll-margin-top: 56px; }
+h2 { font-size: 24px; color: var(--navy); margin: 0 0 8px; padding-bottom: 8px; border-bottom: 3px solid var(--navy); display: flex; align-items: center; gap: 12px; }
+.sh { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; height: 40px; padding: 0 8px; border-radius: 20px; background: var(--pink); color: #fff; font-size: 18px; flex: none; }
+.step { margin: 28px 0 0; }
+h3 { font-size: 19px; color: var(--navy); margin: 0 0 8px; display: flex; align-items: baseline; gap: 10px; }
+.sn { font-family: "JetBrains Mono", monospace; font-size: 15px; color: var(--pink); font-weight: 600; }
+p { margin: 6px 0; }
+code { font-family: "JetBrains Mono", monospace; font-size: .9em; background: #F1F5F9; padding: 1px 6px; border-radius: 4px; color: #0F172A; }
+kbd { font-family: "JetBrains Mono", monospace; font-size: .85em; border: 1px solid #CBD5E1; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: #fff; }
+dfn { font-style: normal; font-weight: 700; color: var(--navy); }
+.term { font-size: .92em; color: var(--soft); }
+.cmd { margin: 10px 0; }
+pre { margin: 0; background: var(--navy); color: #F1F5F9; font-family: "JetBrains Mono", monospace; font-size: 14px; line-height: 1.6; padding: 16px 18px; border-radius: 10px; overflow-x: auto; white-space: pre; }
+.cmd pre { border-radius: 10px 10px 0 0; }
+pre .c { color: #94A3B8; }
+.cp { display: block; width: 100%; border: 0; border-radius: 0 0 10px 10px; background: #334155; color: #fff; font: 700 14px "Noto Sans JP", sans-serif; padding: 9px; cursor: pointer; }
+.cp:hover, .cp:focus-visible { background: var(--pink); }
+.cp.done { background: #15803D; }
+.src { font-size: 13px; color: var(--soft); margin: 14px 0 2px; font-family: "JetBrains Mono", monospace; }
+.tip { background: #FFF7ED; border-left: 4px solid #F59E0B; padding: 8px 12px; border-radius: 0 8px 8px 0; font-size: 15px; margin: 10px 0; }
+.why { background: #EFF6FF; border-left: 4px solid var(--blue); padding: 8px 12px; border-radius: 0 8px 8px 0; font-size: 15px; margin: 10px 0; }
+.tip p, .why p { margin: 0; }
+details { margin: 10px 0; border: 1px solid var(--line); border-radius: 10px; padding: 0 14px; background: var(--gray); }
+details[open] { padding-bottom: 8px; }
+summary { cursor: pointer; font-weight: 700; color: var(--navy); padding: 10px 0; }
+.trbl { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 16px; }
+.trbl > div { border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; background: var(--gray); }
+.trbl h4 { margin: 0 0 4px; color: var(--pink); font-size: 15px; word-break: break-word; }
+.trbl p { font-size: 15px; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; margin: 10px 0; }
+th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+th { background: var(--gray); color: var(--navy); }
+.tbl { overflow-x: auto; }
+:focus-visible { outline: 3px solid var(--pink); outline-offset: 2px; }
+
+/* 認識→判断→行動 */
+.loop { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0; list-style: none; padding: 0; counter-reset: lp; }
+.loop li { border: 2px solid var(--navy); border-radius: 12px; padding: 10px 12px; background: #fff; position: relative; }
+.loop li b { display: block; color: var(--navy); font-size: 17px; }
+.loop li span { font-size: 14px; color: var(--soft); }
+.loop li:not(:last-child)::after { content: "→"; position: absolute; right: -16px; top: 50%; transform: translateY(-50%); font-weight: 700; color: var(--navy); }
+.loop-back { text-align: center; font-size: 14px; color: var(--soft); margin: -4px 0 10px; }
+.cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0; }
+.cmp > div { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; background: var(--gray); }
+.cmp h4 { margin: 0 0 4px; color: var(--navy); font-size: 16px; }
+.cmp p { font-size: 15px; }
+
+/* 全体構成図 */
+.arch { list-style: none; padding: 0; margin: 16px auto; max-width: 680px; }
+.node { border: 2px solid var(--navy); border-radius: 12px; padding: 10px 14px; background: #fff; display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; align-items: center; }
+.node .role { grid-row: span 2; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 12px; background: var(--navy); color: #fff; font-weight: 700; font-size: 13px; line-height: 1.2; }
+.node .role i { font-style: normal; font-size: 24px; }
+.node b { color: var(--navy); font-size: 17px; }
+.node small { font-size: 14px; color: var(--soft); }
+.node.file { border-style: dashed; }
+.node.file .role { background: #fff; color: var(--navy); border: 2px dashed var(--navy); }
+.link { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 6px 0 6px 30px; font-size: 14px; }
+.link span { border-left: 3px solid var(--line); padding-left: 8px; }
+.link .dn::before { content: "↓ "; font-weight: 700; color: var(--navy); }
+.link .up::before { content: "↑ "; font-weight: 700; color: var(--navy); }
+
+/* 1ステップ体験 */
+.sim { border: 2px solid var(--navy); border-radius: 14px; padding: 14px; margin: 14px 0; background: var(--gray); }
+.sim-note { margin: 0 0 10px; font-size: 14px; font-weight: 700; color: #9A3412; background: #FFF7ED; border: 1px dashed #F59E0B; border-radius: 8px; padding: 6px 10px; }
+.actors { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; padding: 0; list-style: none; }
+.actors li { font-size: 13px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--soft); }
+.actors li[aria-current="step"] { border: 2px solid var(--navy); background: var(--navy); color: #fff; font-weight: 700; }
+.actors li[aria-current="step"]::before { content: "▶ "; }
+.sim-body { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: start; }
+.sim-body > * { min-width: 0; }
+.board-wrap { display: grid; grid-template-columns: 20px auto; grid-template-rows: 20px auto; gap: 2px; }
+.ax { font: 12px "JetBrains Mono", monospace; color: var(--soft); display: grid; }
+.ax.x { grid-column: 2; grid-template-columns: repeat(5, 44px); gap: 4px; padding: 0 6px; text-align: center; }
+.ax.y { grid-row: 2; grid-template-rows: repeat(5, 44px); gap: 4px; padding: 6px 0; align-items: center; }
+.board { grid-column: 2; grid-row: 2; display: grid; grid-template-columns: repeat(5, 44px); gap: 4px; background: #CBD5E1; padding: 6px; border-radius: 10px; }
+.cell { width: 44px; height: 44px; border-radius: 6px; background: #fff; display: flex; align-items: center; justify-content: center; font-size: 22px; }
+.cell.ob { background: #94A3B8; }
+.cell.gl { background: #DCFCE7; }
+.legend { font-size: 13px; color: var(--soft); margin: 6px 0 0; }
+.sim-txt h4 { margin: 0 0 4px; font-size: 17px; color: var(--navy); }
+.sim-txt .cnt { font: 600 13px "JetBrains Mono", monospace; color: var(--pink); }
+.sim-txt p { font-size: 15px; }
+.jl { font-size: 13px; font-weight: 700; color: var(--navy); margin: 10px 0 4px; }
+.sim pre { font-size: 12.5px; max-height: 300px; overflow: auto; border-radius: 10px; }
+.sim-ctrl { display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+.btn { border: 2px solid var(--navy); background: #fff; color: var(--navy); font: 700 15px "Noto Sans JP", sans-serif; padding: 8px 18px; border-radius: 10px; cursor: pointer; min-height: 44px; }
+.btn.pri { background: var(--navy); color: #fff; }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.sim-ctrl .pos { font-size: 14px; color: var(--soft); }
+
+footer { border-top: 1px solid var(--line); color: var(--soft); font-size: 13px; padding: 20px 0 32px; }
+#toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); background: #15803D; color: #fff; font-weight: 700; padding: 10px 20px; border-radius: 999px; opacity: 0; transition: .2s; pointer-events: none; z-index: 10; }
+#toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
+#selbox { position: fixed; left: -9999px; top: 0; }
+@media (max-width: 700px) {
+  .sim-body { grid-template-columns: minmax(0, 1fr); }
+  .board-wrap { justify-content: center; }
+}
+@media (max-width: 600px) {
+  header h1 { font-size: 24px; }
+  pre { font-size: 12.5px; }
+  .loop { grid-template-columns: 1fr; }
+  .loop li:not(:last-child)::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -22px; transform: translateX(-50%); }
+  .loop li { margin-bottom: 14px; }
+  .cmp { grid-template-columns: 1fr; }
+  .link { grid-template-columns: 1fr; padding-left: 16px; }
+  .ax.x { grid-template-columns: repeat(5, 40px); }
+  .ax.y { grid-template-rows: repeat(5, 40px); }
+  .board { grid-template-columns: repeat(5, 40px); }
+  .cell { width: 40px; height: 40px; font-size: 20px; }
+}
+@media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<p class="kicker"><a href="index.html" style="color:#CBD5E1;text-decoration:none">← 教材一覧</a>　｜　AI実践 (2)</p>
+<h1>🤖 フィジカルAI：AIが仮想ロボットを動かすしくみ</h1>
+<p>さくらのAI Engine のAIが、MCP を通して5×5マスの仮想ロボットを動かし、ゴールを目指すデモを使って、「AIが道具を使って世界に働きかける」しくみを読み解きます。</p>
+</div></header>
+<nav aria-label="ページ内の目次"><div class="wrap"><a href="#what">1 何ができる？</a><a href="#physical">2 フィジカルAIとは</a><a href="#arch">3 全体構成図</a><a href="#flow">4 1ステップを体験</a><a href="#code">5 コードの読みどころ</a><a href="#run">6 動かしてみよう</a><a href="#trouble">7 よくあるエラー</a><a href="#think">8 考えてみよう</a></div></nav>
+
+<main><div class="wrap">
+
+<!-- 1 -->
+<section class="sec" id="what">
+<h2><span class="sh">1</span>何ができるデモか</h2>
+<p>5×5マスの盤面に、ロボット 🤖、ゴール 🏁、障害物 🧱 があります。ロボットはスタート (0, 0) から、ゴール (4, 4) を目指します。</p>
+<p>ロボットを動かすのは、人間が書いた「右、右、下…」という決まった手順ではありません。<b>AI</b>（さくらのAI Engine の <code>gpt-oss-120b</code>）が、周りのようすを調べ、次にどちらへ進むかを自分で決めて、1マスずつ動かします。</p>
+<ul>
+<li>ブラウザの画面で、ロボットが動くようすと、AIが道具を使った記録（ログ）を見られます。</li>
+<li>実行していないときにマスをクリックすると、障害物を置いたり消したりできます。置き方を変えると、AIの選ぶ道も変わります。</li>
+<li>ロボットは画面の中だけにある<b>仮想ロボット</b>です。実物の機械は動きません。</li>
+</ul>
+<p class="tip">💡 座標は (x, y) で書きます。x は右へ行くほど、y は<b>下</b>へ行くほど大きくなります。方角は N（北＝上）、S（南＝下）、E（東＝右）、W（西＝左）です。</p>
+</section>
+
+<!-- 2 -->
+<section class="sec" id="physical">
+<h2><span class="sh">2</span>フィジカルAIとは</h2>
+<p><dfn>フィジカルAI</dfn> <span class="term">（Physical AI）</span>は、まわりのようすを読み取り、どうするか決め、実際の世界で体を動かすAIのことです。ロボットや自動運転車が代表例です。その中心にあるのが、次のループ（くり返し）です。</p>
+<ol class="loop" aria-label="認識・判断・行動のループ">
+<li><b>① 認識</b><span>センサーで、自分の位置や周りを知る<br>このデモ：<code>get_sensors</code></span></li>
+<li><b>② 判断</b><span>どう動くかを決める<br>このデモ：AI（gpt-oss-120b）</span></li>
+<li><b>③ 行動</b><span>体を動かして、世界を変える<br>このデモ：<code>move_robot</code></span></li>
+</ol>
+<p class="loop-back">③ のあと、動いた結果をまた ① で確かめる（↺ ゴールに着くまでくり返す）</p>
+<div class="cmp">
+<div><h4>💬 文章を返すだけのAI</h4><p>質問に、文章で答えて終わりです。答えが正しいかどうかを確かめて、次の行動を直すのは人間です。</p></div>
+<div><h4>🦾 フィジカルAI（このデモ）</h4><p>AIの出力が「どちらへ動くか」になり、世界（盤面）が変わります。変わった結果を見て、AIが自分で次の一手を決め直します。壁にぶつかったら、その結果を見て別の道を選びます。</p></div>
+</div>
+<p>このデモでは、AI本体はロボットを直接さわれません。AIができるのは「この道具を、この引数で使いたい」と<b>頼むこと</b>だけです。頼みを受けて、実際に道具を動かすのはプログラム側です。このしくみを <dfn>Tool Calling</dfn> <span class="term">（ツール呼び出し：AIが「使いたい道具と引数」をJSONで返す機能）</span>と呼びます。</p>
+<p class="tip">💡 <dfn>JSON</dfn> <span class="term">（ジェイソン：<code>{"x": 1, "y": 0}</code> のように、名前と値の組で書くデータの書き方）</span>は、このデモの部品どうしのやり取りに、いつも使われています。</p>
+</section>
+
+<!-- 3 -->
+<section class="sec" id="arch">
+<h2><span class="sh">3</span>全体構成図</h2>
+<p>このデモは、人間の体にたとえると「脳・神経・身体」と、それを外から見る「画面」でできています。上から順に、隣どうしでデータをやり取りします。</p>
+<ol class="arch" aria-label="全体構成図（上から順にデータが流れる）">
+<li class="node"><span class="role"><i>🧠</i>脳</span><b>さくらのAI Engine</b><small>インターネットの向こうにあるAI（<abbr title="大規模言語モデル：大量の文章で学習し、文章を読んで続きを書くAI">LLM</abbr>）。<code>gpt-oss-120b</code> が次の一手を判断する</small></li>
+<li class="link" aria-label="脳と神経の間"><span class="dn">会話の履歴＋ツールの一覧（HTTPS・JSON）</span><span class="up">返事：使いたいツール名と引数（<code>tool_calls</code>）か、完了報告の文章</span></li>
+<li class="node"><span class="role"><i>🧵</i>神経</span><b>robot_client.py ＋ MCP</b><small>AIとロボットをつなぐ<b>エージェントループ</b>。AIの頼みを、MCPのツール呼び出しに変える</small></li>
+<li class="link" aria-label="神経と身体の間"><span class="dn">ツールの呼び出し <code>tools/call</code>（MCP・stdio）</span><span class="up">ツールの結果（文字列）</span></li>
+<li class="node"><span class="role"><i>🦾</i>身体</span><b>robot_server.py</b><small>ロボット本体（MCPサーバー）。<code>get_sensors</code> と <code>move_robot</code> を持ち、位置やバッテリーを管理する</small></li>
+<li class="link" aria-label="身体とファイルの間"><span class="dn">動くたびに、位置・バッテリーなどを書き込む</span><span class="up">起動時に、ブラウザで編集した障害物を読む</span></li>
+<li class="node file"><span class="role"><i>📄</i>共有</span><b>robot_state.json / agent_log.json</b><small>3つのプログラムが共有するファイル。ロボットの状態と、ツール呼び出しの記録が入る</small></li>
+<li class="link" aria-label="ファイルと画面の間"><span class="dn">0.5秒ごとに読む（状態とログ）</span><span class="up">開始ボタン・障害物の編集を書き込む</span></li>
+<li class="node"><span class="role"><i>🖥️</i>画面</span><b>web_view.py（Flask）</b><small>ブラウザに盤面とログを表示する。開始ボタンを押すと、ファイル経由で robot_client.py に合図が届く</small></li>
+</ol>
+<p><dfn>MCP</dfn> <span class="term">（Model Context Protocol：AIアプリと「道具」をつなぐための共通ルール）</span>を使うと、道具を持つ側（<dfn>MCPサーバー</dfn>）と、道具を使う側（<dfn>MCPクライアント</dfn>）を、別々のプログラムにできます。ここでは、robot_client.py がクライアント、robot_server.py がサーバーです。</p>
+<p>robot_client.py は、robot_server.py を自分で起動し、<dfn>stdio</dfn> <span class="term">（標準入出力：<code>print</code> と <code>input</code> で使う出入り口）</span>をパイプでつないで、JSONをやり取りします。<dfn>Flask</dfn> <span class="term">（PythonでWebアプリを作るためのライブラリ）</span>で作った web_view.py は、AIとは直接つながっていません。</p>
+<p class="tip">💡 robot_client.py は、0.5秒ごとに「生きているよ」という合図（<dfn>ハートビート</dfn>）をファイルに書きます。web_view.py は、合図が3秒以上途切れると「未接続」と表示します。</p>
+</section>
+
+<!-- 4 -->
+<section class="sec" id="flow">
+<h2><span class="sh">4</span>1ステップの流れを体験する</h2>
+<p>「次へ ▶」を押すと、AIの判断 → ツール呼び出し → ロボットの移動 → 結果がAIに戻る、という流れを1つずつ見られます。左が盤面、右がそのときにやり取りされるJSONです。</p>
+<div class="sim" id="sim">
+<p class="sim-note">⚠️ これは、あらかじめ決めておいた動きの<b>再生</b>です。本物のAIは呼んでいません。AIの返事（tool_calls や完了報告）は例として作ったものです。ツールの結果と盤面は、robot_server.py が実際に返す内容と同じです。</p>
+<ul class="actors" aria-label="いま動いている部品">
+<li data-actor="brain">🧠 脳 AI</li><li data-actor="nerve">🧵 神経 robot_client.py</li><li data-actor="body">🦾 身体 robot_server.py</li><li data-actor="screen">🖥️ 画面 web_view.py</li>
+</ul>
+<div class="sim-body">
+<div>
+<div class="board-wrap" aria-hidden="true">
+<div class="ax x"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span></div>
+<div class="ax y"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span></div>
+<div class="board" id="board"></div>
+</div>
+<p class="legend">🤖 ロボット　🏁 ゴール　🧱 障害物<br>（横が x、縦が y）</p>
+<p class="legend" id="board-desc"></p>
+</div>
+<div class="sim-txt" aria-live="polite">
+<p class="cnt" id="sim-count"></p>
+<h4 id="sim-title"></h4>
+<p id="sim-text"></p>
+<p class="jl" id="sim-jlabel"></p>
+<pre id="sim-json" tabindex="0" aria-label="やり取りされるJSON"></pre>
+</div>
+</div>
+<div class="sim-ctrl">
+<button class="btn" type="button" id="sim-prev">◀ 戻る</button>
+<button class="btn pri" type="button" id="sim-next">次へ ▶</button>
+<button class="btn" type="button" id="sim-reset">最初から</button>
+</div>
+</div>
+<p class="tip">💡 <code>arguments</code> の値は、JSONそのものではなく「JSONが書かれた<b>文字列</b>」です。だから robot_client.py は、<code>json.loads</code> で読み直してから使います。</p>
+</section>
+
+<!-- 5 -->
+<section class="sec" id="code">
+<h2><span class="sh">5</span>コードの読みどころ</h2>
+<p>引用はファイルの一部です。<code># …（略）…</code> の行は、間を省いたところです。</p>
+
+<section class="step"><h3><span class="sn">5.1</span>@mcp.tool()：関数を「AIが使える道具」にする</h3>
+<p class="src">robot_server.py</p>
+<pre>@mcp.tool()
+def get_sensors() -&gt; dict:
+    """ロボットの現在位置、ゴール位置、障害物座標、バッテリー残量を取得する。"""
+<span class="c"># …（略）…</span>
+@mcp.tool()
+def move_robot(direction: str) -&gt; str:
+    """ロボットを1マス移動させる (direction: 'N', 'S', 'E', 'W')"""</pre>
+<p><code>@mcp.tool()</code> は<dfn>デコレータ</dfn> <span class="term">（関数の前に付けて、その関数に機能を足す書き方）</span>です。これを付けるだけで、ふつうのPython関数が、MCPの道具として公開されます。</p>
+<div class="why"><p><b>なぜ必要？</b> AIは、Pythonのコードを読んで道具を探すわけではありません。MCPは、関数名・説明文（<code>"""…"""</code> のdocstring）・引数の型（<code>direction: str</code>）から、道具の説明書を自動で作ります。AIはこの説明書を読んで、どの道具をどう使うかを決めます。説明文がAIへの「取扱説明書」になるので、わかりやすく書くことが大切です。</p></div>
+</section>
+
+<section class="step"><h3><span class="sn">5.2</span>ツール定義の変換：MCPの説明書を、AIに渡せる形にする</h3>
+<p class="src">robot_client.py</p>
+<pre>def mcp_tools_to_openai_tools(mcp_tools) -&gt; list[dict]:
+    """MCP 2.x の Tool 定義を OpenAI 互換の tools パラメータに変換する"""
+    return [
+        {
+            "type": "function",
+            "function": {
+                "name": tool.name,
+                "description": tool.description or "",
+                "parameters": tool.input_schema,
+            },
+        }
+        for tool in mcp_tools
+    ]</pre>
+<p>変換すると、<code>move_robot</code> は、AIに次のように渡されます（実際の出力）。</p>
+<pre>{
+  "type": "function",
+  "function": {
+    "name": "move_robot",
+    "description": "ロボットを1マス移動させる (direction: 'N', 'S', 'E', 'W')",
+    "parameters": {
+      "properties": {
+        "direction": {
+          "title": "Direction",
+          "type": "string"
+        }
+      },
+      "required": [
+        "direction"
+      ],
+      "type": "object",
+      "title": "move_robotArguments"
+    }
+  }
+}</pre>
+<div class="why"><p><b>なぜ必要？</b> さくらのAI Engine は、OpenAI と同じ形の<dfn>API</dfn> <span class="term">（プログラムから機能を呼び出すための窓口）</span>を持っています。MCPの道具の説明書と、APIが受け取る <code>tools</code> は、中身は同じでも形が少し違います。そこで、間に立つ robot_client.py が形をそろえます。<code>parameters</code> には、引数の決まりを書いた <dfn>JSON Schema</dfn> <span class="term">（JSONの形を説明するためのJSON）</span>が入ります。</p></div>
+</section>
+
+<section class="step"><h3><span class="sn">5.3</span>エージェントループ：聞く → 道具を使う → 結果を返す、をくり返す</h3>
+<p class="src">robot_client.py（run_episode の中）</p>
+<pre>            for step in range(1, MAX_STEPS + 1):
+                <span class="c"># AIの返事を待つ間もハートビートが止まらないよう、別スレッドで呼ぶ</span>
+                response = await asyncio.to_thread(
+                    client.chat.completions.create,
+                    model=MODEL,
+                    messages=messages,
+                    tools=openai_tools,
+                    tool_choice="auto",
+                )
+
+                assistant_msg = response.choices[0].message
+                messages.append(assistant_msg)
+
+                if not assistant_msg.tool_calls:
+                    print("\n=== AIからの最終報告 ===")
+                    print(assistant_msg.content)
+                    append_log("final", message=assistant_msg.content or "")
+                    break
+
+                for tool_call in assistant_msg.tool_calls:
+                    func_name = tool_call.function.name
+<span class="c"># …（略）…</span>
+                        result = await session.call_tool(func_name, arguments=func_args)
+<span class="c"># …（略）…</span>
+                    messages.append({
+                        "role": "tool",
+                        "tool_call_id": tool_call.id,
+                        "content": result_text,
+                    })</pre>
+<p><dfn>エージェント</dfn> <span class="term">（結果を見て次の行動を決める、をくり返すAIプログラム）</span>の心臓部です。</p>
+<ol>
+<li>会話の履歴 <code>messages</code> と道具の一覧 <code>openai_tools</code> をAIに送る</li>
+<li>返事に <code>tool_calls</code> がなければ、AIが「終わった」と判断したので、ループを抜ける（<code>break</code>）</li>
+<li>あれば、MCPの <code>session.call_tool</code> で、robot_server.py の道具を実際に動かす</li>
+<li>結果を <code>"role": "tool"</code> として履歴に足し、1. に戻る</li>
+</ol>
+<div class="why"><p><b>なぜ必要？</b> AIは、前に話したことを覚えていません。毎回、それまでの履歴を<b>全部</b>送り直すので、AIは「さっき東に動いたら (1, 0) に着いた」ことを知ったうえで次を決められます。<code>tool_call_id</code> は、どの頼みに対する結果なのかをAIに伝えるための番号です。</p></div>
+</section>
+
+<section class="step"><h3><span class="sn">5.4</span>MAX_STEPS：AIとのやり取りに上限を付ける</h3>
+<p class="src">robot_client.py</p>
+<pre>MAX_STEPS = 20</pre>
+<pre style="margin-top:8px">            else:
+                msg = f"上限ステップ数 ({MAX_STEPS}) に達したため終了しました。"
+                print(f"\n{msg}")
+                append_log("info", message=msg)</pre>
+<p>Pythonの <code>for … else</code> の <code>else</code> は、ループが <code>break</code> せずに最後まで回ったときだけ実行されます。つまり「20回やり取りしても、AIが終わりを宣言しなかった」ときです。</p>
+<div class="why"><p><b>なぜ必要？</b> AIは、同じ所を行ったり来たりしたり、ゴールに着けない盤面で探し続けたりすることがあります。上限がないと、いつまでも止まらず、そのたびに利用料もかかります。「止まる条件」をプログラムで決めておくのは、エージェントを作るときの基本です。</p></div>
+</section>
+
+<section class="step"><h3><span class="sn">5.5</span>バッテリーの安全装置：ロボット側で「動かない」と断る</h3>
+<p class="src">robot_server.py（move_robot の中）</p>
+<pre>    if state["battery"] &lt;= 10:
+        state["last_action"] = "安全停止（バッテリー低下）"
+        save_state()
+        return "エラー: バッテリー残量が10%以下のため移動を拒否しました（安全保護）。"</pre>
+<p>1マス進むたびにバッテリーが5%減ります。10%以下になると、AIがどれだけ「動け」と頼んでも、<code>move_robot</code> は動かずにエラーを返します。</p>
+<div class="why"><p><b>なぜ必要？</b> 実際のロボットでは、電池切れで坂の途中に止まったり、急に倒れたりすると危険です。このチェックはAIへの指示文ではなく、<b>ロボット側のコード</b>に書かれています。理由は 8 の「考えてみよう」で考えます。</p></div>
+<p class="tip">💡 ほかにも、壁や障害物に向かって動こうとすると、<code>move_robot</code> は位置を変えずに「衝突エラー」を返します。AIはこの結果を読んで、道を選び直します。</p>
+</section>
+
+<section class="step"><h3><span class="sn">5.6</span>（コラム）3つのプログラムで1つのファイルを使う</h3>
+<p>robot_client.py・robot_server.py・web_view.py は、同時に <code>robot_state.json</code> を読み書きします。そのまま書くと、ほかのプログラムが書いた項目を消してしまったり、書きかけの壊れたファイルを読んでしまったりします。そこで、書き込みは <code>state_store.py</code> の <code>edit_state()</code> にまとめ、ロック（順番待ち）をかけて「読む → 直す → 書く」を1つずつ行っています。</p>
+</section>
+</section>
+
+<!-- 6 -->
+<section class="sec" id="run">
+<h2><span class="sh">6</span>動かしてみよう</h2>
+<p>Ubuntu 24.04 で動かす手順です。ターミナルを<b>2つ</b>使います。</p>
+<p class="tip">💡 AIを呼ぶたびに利用料がかかることがあります。料金や無料枠は変わることがあるので、さくらのAI Engine の公式ページで確認してから始めてください。トークン（APIを使うための合言葉）は、このページには入力しません。</p>
+
+<section class="step"><h3><span class="sn">6.1</span>venv を作る部品を入れる（最初の1回だけ）</h3>
+<p>Ubuntu 24.04 では、システムのPythonに直接 <code>pip install</code> できません。そこで <dfn>venv</dfn> <span class="term">（このデモ専用のPython環境）</span>を使います。<code>sudo pip</code> や <code>--break-system-packages</code> は使いません。</p>
+<div class="cmd"><pre>sudo apt update
+sudo apt install -y python3-venv</pre><button class="cp" type="button">📋 コピー</button></div>
+</section>
+
+<section class="step"><h3><span class="sn">6.2</span>ファイルをダウンロードする</h3>
+<div class="cmd"><pre>mkdir -p ~/physical_ai
+cd ~/physical_ai
+for f in robot_client.py robot_server.py web_view.py state_store.py requirements.txt; do curl -sfO https://vtmacs.github.io/kosen/physical_ai/$f; done
+ls</pre><button class="cp" type="button">📋 コピー</button></div>
+<p>5つのファイルが表示されればOKです。</p>
+</section>
+
+<section class="step"><h3><span class="sn">6.3</span>venv を作って、ライブラリを入れる（最初の1回だけ）</h3>
+<div class="cmd"><pre>python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt</pre><button class="cp" type="button">📋 コピー</button></div>
+<p>行の頭に <code>(.venv)</code> と出ていれば、venv の中にいます。</p>
+</section>
+
+<section class="step"><h3><span class="sn">6.4</span>ターミナル1：画面（web_view.py）を起動する</h3>
+<div class="cmd"><pre>cd ~/physical_ai
+source .venv/bin/activate
+python web_view.py</pre><button class="cp" type="button">📋 コピー</button></div>
+<p>ブラウザで <code>http://127.0.0.1:5000</code> を開きます。</p>
+<p class="tip">💡 SSHで入ったサーバーで動かしているときは、自分のPCで <code>ssh -L 5000:127.0.0.1:5000 &lt;ユーザー名&gt;@&lt;サーバーのIPアドレス&gt;</code> とSSHし直すと、自分のPCのブラウザで開けます。</p>
+</section>
+
+<section class="step"><h3><span class="sn">6.5</span>ターミナル2：トークンを入れて、エージェント（robot_client.py）を起動する</h3>
+<p>もう1つターミナルを開きます。venv はターミナルごとに有効にするので、こちらでも <code>source .venv/bin/activate</code> が必要です。</p>
+<div class="cmd"><pre>cd ~/physical_ai
+source .venv/bin/activate
+read -rsp "AI_ENGINE_TOKEN: " AI_ENGINE_TOKEN; echo
+export AI_ENGINE_TOKEN
+python robot_client.py</pre><button class="cp" type="button">📋 コピー</button></div>
+<p><code>AI_ENGINE_TOKEN:</code> と出たら、トークンを貼り付けて <kbd>Enter</kbd> を押します。<code>read -rsp</code> は、入力した文字を画面に出さず、コマンド履歴にも残しません。</p>
+<div class="tbl"><table>
+<thead><tr><th>環境変数</th><th>必須か</th><th>入れないときの値</th></tr></thead>
+<tbody>
+<tr><td><code>AI_ENGINE_TOKEN</code></td><td>必須</td><td>なし（起動できません）</td></tr>
+<tr><td><code>SAKURA_AI_BASE_URL</code></td><td>任意</td><td><code>https://api.ai.sakura.ad.jp/v1</code></td></tr>
+<tr><td><code>SAKURA_AI_MODEL</code></td><td>任意</td><td><code>gpt-oss-120b</code></td></tr>
+</tbody></table></div>
+</section>
+
+<section class="step"><h3><span class="sn">6.6</span>ブラウザで実行する</h3>
+<p>画面のバッジが「robot_client.py 接続中」になったら、「▶ エージェント実行開始」を押します。ロボットが動き、右側にツール呼び出しの記録が増えていきます。</p>
+<p>止めるときは、それぞれのターミナルで <kbd>Ctrl</kbd>+<kbd>C</kbd> を押します。</p>
+<p class="tip">💡 実行が終わったら、マスをクリックして障害物を変え、もう一度実行してみましょう。ゴールにたどり着けない置き方にすると、AIはどうするでしょうか。</p>
+</section>
+</section>
+
+<!-- 7 -->
+<section class="sec" id="trouble">
+<h2><span class="sh">7</span>よくあるエラーと対処</h2>
+<div class="trbl">
+<div><h4>error: externally-managed-environment</h4><p>venv の外で <code>pip install</code> しています。<code>source .venv/bin/activate</code> してから実行します。</p></div>
+<div><h4>ensurepip is not available</h4><p><code>python3-venv</code> が入っていません。6.1 を実行し、<code>rm -rf .venv</code> してから 6.3 をやり直します。</p></div>
+<div><h4>ModuleNotFoundError: No module named 'flask'</h4><p>そのターミナルで venv が有効になっていません（<code>'openai'</code>、<code>'mcp'</code> も同じ）。<code>source .venv/bin/activate</code> を実行します。</p></div>
+<div><h4>エラー: 環境変数 AI_ENGINE_TOKEN が設定されていません。</h4><p>そのターミナルでトークンを入れていません。6.5 の <code>read -rsp …</code> と <code>export</code> をやり直します。ターミナルを閉じると消えます。</p></div>
+<div><h4>openai.AuthenticationError: Error code: 401</h4><p>トークンが間違っているか、無効です。コントロールパネルで確かめて、入れ直します。</p></div>
+<div><h4>can't open file '…/robot_server.py'</h4><p><code>~/physical_ai</code> の外で robot_client.py を起動しています。<kbd>Ctrl</kbd>+<kbd>C</kbd> で止め、<code>cd ~/physical_ai</code> してから起動します。</p></div>
+<div><h4>Address already in use</h4><p>前に起動した web_view.py などが、ポート5000を使っています。そのターミナルで <kbd>Ctrl</kbd>+<kbd>C</kbd> を押して止めます。</p></div>
+<div><h4>バッジが「未接続」のまま</h4><p>robot_client.py が起動していないか、別のフォルダで起動しています。2つのプログラムは、同じフォルダの <code>robot_state.json</code> でやり取りします。</p></div>
+<div><h4>上限ステップ数 (20) に達したため終了しました。</h4><p>AIが20回のやり取りで終われませんでした（5.4）。障害物を減らすか、もう一度実行します。</p></div>
+<div><h4>バッテリー残量が10%以下のため移動を拒否しました</h4><p>安全装置です（5.5）。1回の実行で18マス進むと止まります。次の実行では100%から始まります。</p></div>
+</div>
+</section>
+
+<!-- 8 -->
+<section class="sec" id="think">
+<h2><span class="sh">8</span>考えてみよう</h2>
+
+<section class="step"><h3><span class="sn">Q1</span>見える範囲をせまくすると？</h3>
+<p>いまの <code>get_sensors</code> は、盤面にある<b>すべての障害物の座標</b>（<code>all_obstacles</code>）と、盤面全体の図（<code>grid_view</code>）をAIに渡しています。これをやめて、上下左右の隣のマス（<code>surroundings</code>）だけが見えるようにすると、AIの動きはどう変わるでしょうか。</p>
+<details><summary>考えるためのヒント</summary>
+<ul>
+<li>最初からゴールまでの道を決められるでしょうか。それとも、進みながら探すことになるでしょうか。</li>
+<li>行き止まりに入ったとき、AIは「さっき通った道」をどうやって覚えておけばよいでしょうか（会話の履歴が手がかりです）。</li>
+<li>ゴールまでの歩数や、AIとのやり取りの回数は増えるでしょうか。<code>MAX_STEPS</code> やバッテリーとの関係も考えてみましょう。</li>
+</ul></details>
+</section>
+
+<section class="step"><h3><span class="sn">Q2</span>実物のロボットに置き換えると、何が足りなくなる？</h3>
+<p>このデモは、ロボットの位置を <code>state["x"]</code> と <code>state["y"]</code> で正確に知っています。実物では、そうはいきません。</p>
+<details><summary>考えるためのヒント</summary>
+<ul>
+<li><b>現在位置が分からない</b>：実物には「いまの座標」を教えてくれる変数がありません。カメラ・距離センサー・GPS などから推定する必要があり、その推定には誤差があります。</li>
+<li><b>車輪が滑る</b>：「1マス進め」と命令しても、床や荷物の重さによって、ちょうど1マス進むとは限りません。命令したことと、実際に起きたことが食い違います。</li>
+<li><b>通信が遅れる</b>：AIの返事には数秒かかることがあります。その間にも人や物は動きます。止まっているべきときに止まれない、ということも起こります。</li>
+</ul>
+<p>どれも、<code>move_robot</code> の中身を書き換えるだけでは解決しません。センサーで確かめる、ずれを直す、AIを待たずにロボット自身がすぐ止まる、といったしくみが別に必要です。</p></details>
+</section>
+
+<section class="step"><h3><span class="sn">Q3</span>安全装置を、AIへの指示文ではなくロボット側に置くのはなぜ？</h3>
+<p>システムプロンプト（AIへの指示文）に「バッテリーが10%以下なら動かないこと」と書いても、似たことはできそうです。それでも、5.5 のチェックは robot_server.py に書かれています。なぜでしょうか。</p>
+<details><summary>考えるためのヒント</summary>
+<ul>
+<li>AIは、指示文をいつも必ず守るでしょうか。同じ質問でも、毎回同じ答えを返すとは限りません。</li>
+<li>ロボットを使うのは、このAIだけとは限りません。別のAIや別のプログラムが <code>move_robot</code> を呼んだらどうなるでしょうか。</li>
+<li>指示文は、ユーザーの入力や読み込んだ文章によって、書き換えられたり、だまされたりすることがあります。</li>
+<li>コードのチェックは、誰がどう呼んでも必ず通ります。「守ってほしいこと」と「絶対に守らせたいこと」を分けて考えてみましょう。</li>
+</ul></details>
+</section>
+</section>
+
+</div></main>
+<footer><div class="wrap">© KOSEN クラウド学習教材 ｜ このページはAIを呼び出しません。「1ステップの流れを体験する」は、あらかじめ決めた動きの再生です。</div></footer>
+<div id="toast" role="status">✅ コピーしました！</div>
+<textarea id="selbox" aria-hidden="true" tabindex="-1"></textarea>
+<script>
+(function () {
+  // ---- コピーボタン ----
+  var toast = document.getElementById('toast'), timer;
+  function done(btn) {
+    var old = btn.getAttribute('data-label') || btn.textContent;
+    btn.setAttribute('data-label', old);
+    btn.textContent = '✅ コピーしました！'; btn.classList.add('done');
+    toast.classList.add('on');
+    clearTimeout(timer);
+    timer = setTimeout(function () { toast.classList.remove('on'); btn.textContent = old; btn.classList.remove('done'); }, 1500);
+  }
+  function fallback(text, btn) {
+    var box = document.getElementById('selbox');
+    box.value = text; box.select();
+    try { if (document.execCommand('copy')) { done(btn); return; } } catch (e) {}
+    btn.textContent = 'コピーできませんでした。コマンドを選んでコピーしてください';
+  }
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('.cp');
+    if (!btn) return;
+    var text = btn.parentNode.querySelector('pre').textContent;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(btn); }, function () { fallback(text, btn); });
+    } else { fallback(text, btn); }
+  });
+
+  // ---- 1ステップの流れ（あらかじめ決めた動きの再生） ----
+  var OBST = [[1, 3], [2, 1], [2, 2], [3, 3]];
+  var GOAL = [4, 4];
+  function gridView(x, y) {
+    var rows = [];
+    for (var j = 0; j < 5; j++) {
+      var r = [];
+      for (var i = 0; i < 5; i++) {
+        if (i === x && j === y) r.push('R');
+        else if (i === GOAL[0] && j === GOAL[1]) r.push('G');
+        else if (OBST.some(function (o) { return o[0] === i && o[1] === j; })) r.push('#');
+        else r.push('.');
+      }
+      rows.push(r.join(' '));
+    }
+    return rows.join('\n');
+  }
+  function moveText(label, x, y, bat) {
+    return label + ' 現在位置: (' + x + ', ' + y + '), バッテリー: ' + bat + '%\n' + gridView(x, y);
+  }
+  // robot_server.py の get_sensors が (0, 0) で返す内容と同じ
+  var SENSORS = {
+    position: { x: 0, y: 0 },
+    goal: { x: 4, y: 4 },
+    battery: 100,
+    steps: 0,
+    surroundings: { N: 'wall', S: 'clear', E: 'clear', W: 'wall' },
+    all_obstacles: OBST.map(function (o) { return { x: o[0], y: o[1] }; }),
+    grid_view: gridView(0, 0)
+  };
+  var SENSORS_TEXT = JSON.stringify(SENSORS, null, 2);
+  function call(id, name, args) {
+    return { role: 'assistant', content: null, tool_calls: [{ id: id, type: 'function', function: { name: name, arguments: JSON.stringify(args) } }] };
+  }
+  function rpc(id, name, args) {
+    return { jsonrpc: '2.0', id: id, method: 'tools/call', params: { name: name, arguments: args } };
+  }
+  var F = [
+    { a: 'nerve', p: [0, 0], t: '会話の履歴と道具の一覧を、AIに送る',
+      d: 'robot_client.py が、指示文（system）と依頼（user）に、道具の一覧（tools）を付けて、さくらのAI Engine に送ります。',
+      l: 'robot_client.py → AI（送るJSON・一部を省略）',
+      j: { model: 'gpt-oss-120b', messages: [
+            { role: 'system', content: 'あなたは2Dグリッド上の仮想ロボットを制御するAIエージェントです。…（略）' },
+            { role: 'user', content: '現在の環境を確認し、ゴール (4, 4) までロボットを移動させてください。' }],
+           tools: [{ type: 'function', function: { name: 'get_sensors', '…': '（5.2 を参照）' } },
+                   { type: 'function', function: { name: 'move_robot', '…': '（5.2 を参照）' } }],
+           tool_choice: 'auto' } },
+    { a: 'brain', p: [0, 0], t: '① 認識：AIが「まず周りを調べたい」と判断する',
+      d: 'AIは文章ではなく、「get_sensors を、引数なしで使いたい」という頼み（tool_calls）を返します。AI自身はまだ何も動かしていません。',
+      l: 'AI → robot_client.py（返事の例）', j: call('call_1', 'get_sensors', {}) },
+    { a: 'nerve', p: [0, 0], t: 'ツール呼び出し：MCPで robot_server.py に頼む',
+      d: 'robot_client.py が session.call_tool を呼ぶと、MCPのメッセージが stdio を通って robot_server.py に届きます。',
+      l: 'robot_client.py → robot_server.py（MCP。id は通し番号の例）', j: rpc(2, 'get_sensors', {}) },
+    { a: 'body', p: [0, 0], t: 'センサーの結果を返す',
+      d: 'robot_server.py の get_sensors が、位置・ゴール・周りのようす・全障害物を返します。北（N）と西（W）は盤面の外なので wall です。',
+      l: 'robot_server.py → robot_client.py（結果の文字列の中身）', raw: SENSORS_TEXT },
+    { a: 'nerve', p: [0, 0], t: '結果がAIに戻る',
+      d: 'robot_client.py は結果を role: "tool" のメッセージにして履歴に足し、もう一度AIに送ります。tool_call_id で、どの頼みへの結果かを伝えます。',
+      l: '履歴に足されるメッセージ（content は一部を省略）',
+      j: { role: 'tool', tool_call_id: 'call_1', content: SENSORS_TEXT.slice(0, 40) + '…（略）' } },
+    { a: 'brain', p: [0, 0], t: '② 判断：AIが「東へ1マス」と決める',
+      d: '結果を読んだAIが、次の一手として move_robot を direction: "E" で使いたい、と頼みます。',
+      l: 'AI → robot_client.py（返事の例）', j: call('call_2', 'move_robot', { direction: 'E' }) },
+    { a: 'nerve', p: [0, 0], t: 'ツール呼び出し：move_robot を頼む',
+      d: '同じように、MCPで robot_server.py の move_robot を呼びます。',
+      l: 'robot_client.py → robot_server.py（MCP）', j: rpc(3, 'move_robot', { direction: 'E' }) },
+    { a: 'body', p: [1, 0], t: '③ 行動：ロボットが (1, 0) に移動する',
+      d: '移動先が壁でも障害物でもないので、位置を (1, 0) に変え、バッテリーを5%減らし、robot_state.json に書き込みます。',
+      l: 'robot_state.json（ロボットの項目）',
+      j: { x: 1, y: 0, battery: 95, steps: 1, last_action: '移動: E', reached_goal: false, grid_size: 5, goal: GOAL, obstacles: OBST } },
+    { a: 'screen', p: [1, 0], t: '画面に表示される',
+      d: 'web_view.py は0.5秒ごとに robot_state.json を読み、ブラウザに渡します。ブラウザの盤面で、ロボットが1マス右に動きます。',
+      l: 'web_view.py の /api/state（一部を省略）',
+      j: { x: 1, y: 0, battery: 95, steps: 1, last_action: '移動: E', client_online: true, running: true, logs: '…（略）' } },
+    { a: 'nerve', p: [1, 0], t: '結果がAIに戻る',
+      d: 'move_robot の結果（文章と盤面の図）が、role: "tool" として履歴に足され、またAIに送られます。ここまでで、ループの1周です。',
+      l: '履歴に足されるメッセージ', j: { role: 'tool', tool_call_id: 'call_2', content: moveText('移動: E', 1, 0, 95) } },
+    { a: 'brain', p: [4, 0], t: 'くり返し：東へあと3マス',
+      d: '同じ流れ（判断 → ツール呼び出し → 移動 → 結果を返す）を、AIが東へ3回くり返し、右上の角 (4, 0) に着きました。',
+      l: '4回目（東へ4マス目）の move_robot の結果', j: { role: 'tool', tool_call_id: 'call_5', content: moveText('移動: E', 4, 0, 80) } },
+    { a: 'body', p: [4, 4], t: 'くり返し：南へ4マスで、ゴール到達',
+      d: '今度は南へ4回進み、ゴール (4, 4) に着きました。8マス進んだので、バッテリーは60%です。',
+      l: '最後の move_robot の結果', j: { role: 'tool', tool_call_id: 'call_9', content: moveText('ゴール到達！', 4, 4, 60) } },
+    { a: 'brain', p: [4, 4], t: 'AIの完了報告：tool_calls がないので、ループが終わる',
+      d: 'ゴールに着いたことを読んだAIは、道具を使わず、文章で報告します。tool_calls がないので、robot_client.py はループを抜けます（break）。',
+      l: 'AI → robot_client.py（返事の例）',
+      j: { role: 'assistant', content: 'ゴール (4, 4) に到達しました。経路: (0,0) → 東へ4マス → (4,0) → 南へ4マス → (4,4)。8ステップ、バッテリー残量は60%です。' } }
+  ];
+
+  var i = 0;
+  var board = document.getElementById('board');
+  var prev = document.getElementById('sim-prev'), next = document.getElementById('sim-next');
+  function render() {
+    var f = F[i];
+    var x = f.p[0], y = f.p[1];
+    board.innerHTML = '';
+    for (var row = 0; row < 5; row++) {
+      for (var col = 0; col < 5; col++) {
+        var c = document.createElement('div');
+        c.className = 'cell';
+        var isOb = OBST.some(function (o) { return o[0] === col && o[1] === row; });
+        var isGoal = col === GOAL[0] && row === GOAL[1];
+        if (col === x && row === y) { c.textContent = isGoal ? '🎉' : '🤖'; }
+        else if (isGoal) { c.textContent = '🏁'; c.classList.add('gl'); }
+        else if (isOb) { c.textContent = '🧱'; c.classList.add('ob'); }
+        board.appendChild(c);
+      }
+    }
+    document.getElementById('board-desc').textContent = 'いまのロボットの位置: (' + x + ', ' + y + ')';
+    document.querySelectorAll('.actors li').forEach(function (li) {
+      if (li.getAttribute('data-actor') === f.a) li.setAttribute('aria-current', 'step');
+      else li.removeAttribute('aria-current');
+    });
+    document.getElementById('sim-count').textContent = (i + 1) + ' / ' + F.length;
+    document.getElementById('sim-title').textContent = f.t;
+    document.getElementById('sim-text').textContent = f.d;
+    document.getElementById('sim-jlabel').textContent = f.l;
+    document.getElementById('sim-json').textContent = f.raw !== undefined ? f.raw : JSON.stringify(f.j, null, 2);
+    var hadFocus = document.activeElement;
+    prev.disabled = i === 0;
+    next.disabled = i === F.length - 1;
+    // 押したボタンが無効になったら、もう一方のボタンにフォーカスを移す（キーボード操作のため）
+    if (hadFocus === next && next.disabled) prev.focus();
+    if (hadFocus === prev && prev.disabled) next.focus();
+  }
+  prev.addEventListener('click', function () { if (i > 0) { i--; render(); } });
+  next.addEventListener('click', function () { if (i < F.length - 1) { i++; render(); } });
+  document.getElementById('sim-reset').addEventListener('click', function () { i = 0; render(); });
+  document.getElementById('sim').addEventListener('keydown', function (e) {
+    if (e.target.tagName === 'PRE') return;
+    if (e.key === 'ArrowRight' && i < F.length - 1) { i++; render(); }
+    else if (e.key === 'ArrowLeft' && i > 0) { i--; render(); }
+  });
+  render();
+})();
+</script>
+</body>
+</html>
